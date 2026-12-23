@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict'
+import {withBrowser} from './browser.mjs'
+import {gateOrders,steer} from './orders.mjs'
+await withBrowser(async ctx=>{
+ const {key,advance,level,state,page}=ctx
+ await level(1)
+ let a=await advance(4.25)
+ assert.equal(a.lesson.key,'←')
+ assert.equal(a.stars,0)
+ const labels=await page.locator('#legend kbd').allTextContents()
+ for(const symbol of ['← →','↑ ↓','Space','Shift','C','Tab','H','M','Esc','R','G'])assert.ok(labels.includes(symbol))
+ await key.press('Tab');await advance(0)
+ assert.equal((await state()).chart,true)
+ assert.ok(await page.locator('#inset').isVisible())
+ await key.press('Tab')
+ await key.press('ArrowUp');assert.equal((await state()).engine,4)
+ await key.press('ArrowDown');assert.equal((await state()).engine,3)
+ await key.press('c');assert.equal((await state()).cam,'chase')
+ await key.press('c')
+ // The midships order wins even when the steering finger lifts late.
+ for(const [turn,sign] of [['ArrowLeft',-1],['ArrowRight',1]]){
+  await key.down(turn)
+  assert.ok((await advance(.45)).wheel*sign>5)
+  await key.press('Space')
+  assert.equal((await advance(.6)).wheel,0)
+  await key.up(turn)
+ }
+ await level(1)
+ a=await steer(ctx,gateOrders,9.95)
+ assert.ok(a.wheel< -12&&a.rudder< -12)
+ assert.equal(a.lesson.key,'Space')
+ await key.press('Space')
+ a=await advance(1)
+ assert.equal(a.lesson.phase,'praise')
+ assert.equal(a.wheel,0)
+ const delta=a.heading
+ await key.down('Shift');a=await advance(20);await key.up('Shift')
+ assert.ok(a.t>55&&a.t<80&&!a.fast)
+ assert.ok(a.heading<delta-3)
+ const end=await steer(ctx,gateOrders,304,true)
+ console.log(end.backend,'guided Gate',end.t.toFixed(2),'s',end.route.maximum.toFixed(1),'m maximum deviation,',end.stars,'stars')
+ assert.equal(end.status,'won');assert.equal(end.stars,3)
+ assert.ok(end.route.corrected&&end.route.finished)
+ assert.ok(end.replayFrames>2700);assert.equal(end.scrapes,0)
+ assert.equal(end.route.crossings.length,6)
+ await level(1)
+ const idle=await advance(306)
+ assert.equal(idle.status,'missed');assert.equal(idle.stars,0)
+ assert.ok(!idle.route.corrected&&idle.route.outside>0)
+ console.log('Hands off triggered pilot cue, missed channel and earned no stars')
+})

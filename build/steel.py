@@ -1,0 +1,31 @@
+from lib.texture import *
+n=1024
+u,v=grid(n)
+# 3 1/2 ft shell bays, 14 ft horizontal splices, double rows of rivets.
+x,y=u*4.2672,v*4.2672
+plate=grey(read('green_metal_rust',n))
+pitting=grey(read('rusty_metal_03',n))
+patina=grey(read('rusty_painted_metal',n))
+streak=blur(noise(n,440,11),.6)
+seam=np.minimum(edges(x,1.0668),edges(y,4.2672))
+rivetr=np.minimum(np.hypot(edges(x+.037,1.0668),edges(y,.13335)),np.hypot(edges(x,.13335),edges(y+.044,4.2672)))
+rivetr=np.minimum(rivetr,np.hypot(edges(x-.035,1.0668),edges(y-.066675,.13335)))
+rivetr=np.minimum(rivetr,np.hypot(edges(x-.066675,.13335),edges(y-.042,4.2672)))
+dome=clamp(1-(rivetr/.0168)**2)**.4
+flange=clamp((.079-seam)*290)
+rust=clamp((.25-patina)*1.15+.063*noise(n,12,6))
+dry=.975+.34*(plate-plate.mean())+.11*(pitting-pitting.mean())+.029*streak+.015*noise(n,n)
+occlusion=(1-.39*np.exp(-(seam/.008)**2)-.23*np.exp(-((seam-.082)/.012)**2)-.42*np.exp(-((rivetr-.017)/.007)**2))
+diff=mono(dry*occlusion+dome*.04)*np.array([1,.997,.98])-mono(rust)*[.43,.6,.69]
+rough=normal((plate-.5)*.55+pitting*.2+dome*1.04+flange*.86-seam*.06+noise(n,340)*.028,.67)
+texture('plate',diff)
+texture('plate-relief',rough,True)
+stone=read('dirty_concrete',n)
+pore=read('painted_concrete_02',n)
+sheet=np.minimum(edges(x,2.1336),edges(y,1.0668))
+greyStone=grey(stone)*.64+grey(pore)*.36
+fall=1-.24*np.exp(-(sheet/.007)**2)
+tone=(greyStone-greyStone.mean())*1.27+.904+.031*noise(n,140,9)
+concrete=mono(tone*fall)*[1,.99,.986]+(stone-mono(grey(stone)))*.48
+texture('caisson',concrete)
+texture('caisson-relief',normal(greyStone*1.25+fall*1.6,.74),True)

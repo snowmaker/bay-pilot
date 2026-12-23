@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<script>const CRANE_GAME_URL = "https://cargocraneoperator.com";</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bay Pilot — San Francisco, 1970</title><link rel="icon" href="data:,">
+<script>
+// Honor the two explicit overrides even on hybrid devices. A touch on a
+// fine-pointer machine can also opt in. Unload its full-resolution graphics
+// resources first so both harbors never have to coexist in GPU memory.
+(()=>{
+ const u=new URL(location.href),force=u.searchParams.get('touch')
+ if(force==='1'||force!=='0'&&matchMedia('(pointer: coarse)').matches){
+  document.documentElement.dataset.phone='true'
+  document.querySelector('meta[name=viewport]').content+=',maximum-scale=1,user-scalable=no'
+ }else if(force!=='0'){
+  addEventListener('touchstart',()=>{
+   const dest=new URL(location.href)
+   dest.searchParams.set('touch','1')
+   location.replace(dest)
+  },{capture:true,passive:true,once:true})
+ }
+})()
+</script>
+<style id="desktopSkin">/*CSS*/</style>
+<style>
+#departure{display:none}
+html[data-phone],html[data-phone] body{margin:0;background:#092434;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html[data-phone] #loading,html[data-phone] #hud,html[data-phone] #bay{display:none!important}
+html[data-phone] #departure{display:flex;align-items:center;justify-content:center;flex-direction:column;position:fixed;inset:0;z-index:20;background:radial-gradient(ellipse at 50% 20%,#1e424e,#061c2a);color:#fdf2d5;text-align:center;padding:20px}
+#departure strong{font:italic 54px Georgia,serif;letter-spacing:-2px}
+#departure small{font:bold 11px/1.5 Arial,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#f3cd84;margin:16px 0}
+#departure div{position:relative;width:min(230px,80vw);height:4px;background:#ffffff24;overflow:hidden;border-radius:3px}
+#departure i{display:block;background:#ffd47c;width:100%;height:4px;transition:width .22s}
+#departure div:not([aria-valuenow]) i{background:none}
+#departure div:not([aria-valuenow]) i:after{content:"";display:block;width:24%;height:4px;background:linear-gradient(90deg,transparent,#ffd47c,#fff4c8,#ffd47c,transparent);animation:tide 1.05s linear infinite}
+@keyframes tide{from{transform:translateX(-100%)}to{transform:translateX(420%)}}
+#departure button{font:bold 17px Arial,sans-serif;min-height:52px;min-width:160px;background:#ffd47c;color:#0b2839;border:0;border-radius:6px}
+</style></head>
+<body>
+<div id="departure" role="status"><strong>Bay Pilot</strong><small>Taking soundings</small><div role="progressbar" aria-label="Loading the harbor"><i></i></div></div>
+<canvas id="bay" aria-label="Bay Pilot — the view from your ship"></canvas>
+<div id="loading" role="status">
+ <div class="loadingSlip">
+ <div class="letterhead"><span>S.F. Bar Pilots</span><i>✦</i><span>Station No. 01</span></div>
+ <svg viewBox="0 0 480 116" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+  <path d="M4 88L30 80 47 80 57 83 63 86 76 84 90 88 110 87M365 89l21 -3 11 -8 37 -15 41 1M23 93H445M59 99H469M131 105H338M144 110H225M248 110H302" stroke-width="1.4"/>
+  <path d="M14 71Q54 50 95 6Q240 117 385 6Q412 32 468 67M16 72Q240 60 467 72M16 76Q240 64 467 76"/>
+  <path d="M89 92h13M378 92h14M95 6V90M385 6V90" stroke-width="6"/>
+  <path d="M31 71V61M49 70V48M65 69V35M80 69V23M111 68V18M127 67V28M144 67V38M160 67V44M176 66V52M192 66V56M208 66V60M224 66V62M255 66V62M271 66V60M287 66V56M303 66V52M319 67V44M335 67V38M352 67V28M368 68V18M402 69V23M418 69V35M434 70V48M451 71V60" stroke-width="1.1"/>
+  <path d="M218 84h83l-7 6h-70zM231 84v-8h9v8M248 83v-5h35v5M235 76v-7M292 84v-8" fill="currentColor"/>
+ </svg>
+ <h1>Bay Pilot</h1>
+ <div class="folio">San Francisco Bay &nbsp; ◆ &nbsp; 1970</div>
+ <div class="report"><span id="reading">Taking soundings</span><span id="loadPct"></span></div>
+ <div class="gauge"><b id="loadBar"></b></div></div><em>In real life, pilots never touch the wheel. They call orders to a helmsman. We're letting you cheat.</em></div>
+<div id="hud">
+ <div id="live">
+  <div id="shade"></div>
+  <button id="inset" data-action="expand" hidden aria-label="Enlarge or reduce chart"><canvas id="chart"></canvas></button>
+  <nav id="legend" aria-label="Ship controls">
+    <span><kbd>← →</kbd> Wheel</span>
+    <span><kbd>↑ ↓</kbd> Engine speed</span>
+    <span><kbd>Space</kbd> Midships</span>
+    <span><kbd>Shift</kbd> Fast-forward</span>
+    <div id="towKeys" hidden>
+     <button data-action="tow"><kbd>T</kbd> <span id="keyMode">Ship control</span></button>
+     <span><kbd>1 / 2</kbd> Bow / Stern</span>
+     <span class="towOnly"><kbd>↑ ↓</kbd> Power ±10%</span>
+     <span class="towOnly"><kbd>Shift + ↑ ↓</kbd> ±25%</span>
+     <span class="towOnly"><kbd>← / →</kbd> Push / Pull</span>
+     <span class="towOnly"><kbd>Space</kbd> Stop both</span>
+     <span><kbd>Enter / L</kbd> Let go alongside</span>
+    </div>
+    <button data-action="view"><kbd>C</kbd> Camera</button>
+    <button id="chartKey" data-action="chart" aria-controls="inset" aria-pressed="false"><kbd>Tab</kbd> Chart</button>
+    <button data-action="hint" id="ask"><kbd>H</kbd> Hint</button>
+    <button data-action="audio" id="sound"><kbd>M</kbd> <span class="enabled">Sound</span><span class="disabled">Muted</span></button>
+    <button data-action="graphics"><kbd>G</kbd> Detail</button>
+    <button data-action="retry"><kbd>R</kbd> Retry</button>
+    <button data-action="pause"><kbd>Esc</kbd> Pause</button>
+  </nav>
+  <div id="buoyLesson" hidden>
+   <div id="buoyRule" hidden>
+    <div id="inboundRule"><b>Red Right Returning</b> Coming in from sea, keep red buoys on your right.</div>
+    <div id="outboundRule">Heading out to sea, it flips. <b>Red on your LEFT.</b></div>
+   </div>
+   <div id="buoy0" class="markTag"><i></i><span><em></em><b></b></span></div>
+   <div id="buoy1" class="markTag"><i></i><span><em></em><b></b></span></div>
+  </div>
+  <div id="route">
+   <span id="number"></span><span id="passage" hidden></span>
+   <div><strong id="objective"></strong><div class="sailing"><span id="distance"></span><i></i><span id="speed"></span><i></i><span id="course"></span></div><div id="holdBar" hidden><b></b></div></div>
+  </div>
+  <nav id="actions"><button data-action="audio"><kbd>M</kbd> <span class="enabled">Sound</span><span class="disabled">Muted</span></button><button data-action="pause"><kbd>Esc</kbd> Pause</button></nav>
+  <div id="ladderCue" hidden>
+    <button data-action="board" id="grab"></button>
+    <button data-action="bypass" class="link"><kbd>Enter</kbd> Skip boarding</button>
+  </div>
+  <div id="towing" hidden>
+   <button id="tug0" class="tug" data-unit="0" data-tow="select" aria-label="Select bow tug"><i></i><b></b><span><kbd>1</kbd><strong>Bow tug</strong></span></button>
+   <button id="tug1" class="tug" data-unit="1" data-tow="select" aria-label="Select stern tug"><i></i><b></b><span><kbd>2</kbd><strong>Stern tug</strong></span></button>
+   <aside id="towIntro" class="towNotice" role="status" hidden>
+    <strong>The tugs are fast.</strong>
+    <p>Steer her with the tugs now.</p>
+    <div><span><kbd>1</kbd> Bow</span><span><kbd>2</kbd> Stern</span><span><kbd>←</kbd> Push</span><span><kbd>→</kbd> Pull</span><span><kbd>↑ ↓</kbd> Power</span></div>
+   </aside>
+   <div id="towToast" class="towNotice" role="status" aria-live="polite" hidden></div>
+   <section id="towPanel" aria-label="Tug controls">
+    <header><strong id="controlMode" aria-live="polite">Tug control</strong><button data-tow="switch"><kbd>T</kbd> <span id="switchText">Ship</span></button></header>
+    <div id="tugUnits"></div>
+    <button id="stopBoth" data-tow="all"><kbd>Space</kbd> Stop both</button>
+    <button id="releaseBoth" data-tow="finish"><kbd>Enter / L</kbd> Let go</button>
+   </section>
+  </div>
+  <aside id="tidePanel" hidden>
+   <div id="skyPort"><small id="skyNo"></small></div>
+   <section><small id="levelTime"></small><span id="forecast"></span><div><b id="above"></b><strong id="gap"></strong></div></section>
+  </aside>
+  <div id="plaque" hidden></div>
+  <div id="focusRing" hidden></div>
+  <div id="chase" hidden>
+   <div class="telltale"><small>Wheel</small><b id="wheel"></b><small>Rudder</small><b id="needle"></b>
+    <div id="arc"><span id="actual"></span><span id="setmark"></span></div>
+   </div>
+  </div>
+  <div id="enginePlate" hidden>
+   <small>Ordered</small><b id="engineOrder"></b><span aria-hidden="true">→</span><small>Now</small><strong id="waterSpeed" title="Speed through the water"></strong>
+  </div>
+  <div id="engineTip" role="status" hidden>
+   <b><kbd>↑ / ↓</kbd> Engine speed</b>
+   <span>The ship takes a while to speed up or slow down.</span>
+  </div>
+  <div id="subtitle" aria-live="polite" hidden><small id="speaker">Bar pilot</small><span id="speech"></span></div>
+ </div>
+ <div id="card"></div>
+</div>
+<!--THREE-->
+<script>if(document.documentElement.dataset.phone){/*PHONE*/}</script>
+<script>if(!document.documentElement.dataset.phone){/*BUNDLE*/}</script>
+</body></html>

@@ -1,0 +1,6 @@
+node_modules/
+work/
+shots/
+build/assets/
+*.log
+.DS_Store
